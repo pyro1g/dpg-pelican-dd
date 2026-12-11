@@ -61,11 +61,20 @@ RUN         dpkg --add-architecture i386 \
                 libtinfo6:i386
 
 # Install 32-bit libtinfo5/libncurses5 for SteamCMD readline support
-# (removed from Ubuntu 24.04, so we grab them from the Jammy 22.04 archive)
-RUN         wget http://security.ubuntu.com/ubuntu/pool/universe/n/ncurses/libtinfo5_6.3-2ubuntu0.1_i386.deb \
-            && wget http://security.ubuntu.com/ubuntu/pool/universe/n/ncurses/libncurses5_6.3-2ubuntu0.1_i386.deb \
-            && dpkg -i libtinfo5_6.3-2ubuntu0.1_i386.deb libncurses5_6.3-2ubuntu0.1_i386.deb \
-            && rm -f libtinfo5_6.3-2ubuntu0.1_i386.deb libncurses5_6.3-2ubuntu0.1_i386.deb
+# (removed from Ubuntu 24.04, so we grab them from Jammy 22.04).
+# apt picks the newest patched version, so Ubuntu replacing an old .deb can't break the build.
+# The Jammy repo is i386-only and removed again afterwards.
+RUN         printf '%s\n' \
+                "deb [arch=i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu jammy main universe" \
+                "deb [arch=i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu jammy-updates main universe" \
+                "deb [arch=i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://security.ubuntu.com/ubuntu jammy-security main universe" \
+                > /etc/apt/sources.list.d/jammy-i386.list \
+            && apt-get update \
+            && cd /tmp \
+            && apt-get download libtinfo5:i386 libncurses5:i386 \
+            && dpkg -i /tmp/libtinfo5_*_i386.deb /tmp/libncurses5_*_i386.deb \
+            && rm -f /tmp/libtinfo5_*_i386.deb /tmp/libncurses5_*_i386.deb /etc/apt/sources.list.d/jammy-i386.list \
+            && apt-get update
 
 # Install rcon
 RUN         cd /tmp/ \
