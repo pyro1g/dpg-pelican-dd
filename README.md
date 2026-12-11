@@ -15,7 +15,7 @@ Put a `maps.txt` in a server's root (`/home/container`), one stock map per line.
 1. SteamCMD updates the Steamworks SDK redist (app 1007).
 2. DepotDownloader updates the game. Stock `.bsp` files not listed in `maps.txt` are never re-downloaded.
 
-Servers without `maps.txt` use the normal SteamCMD update.
+Servers without `maps.txt` use the normal SteamCMD update. An **empty** `maps.txt` means "no stock maps" (for servers that only run custom maps).
 
 | Env var | Default | Meaning |
 |---|---|---|

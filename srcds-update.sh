@@ -100,8 +100,11 @@ build_filelist() {
             count=$((count + 1))
         done <<< "$maps"
     } > "$FILELIST"
-    [ "$count" -gt 0 ] || die "$(basename "$MAPS_FILE") has no valid map names ($(wc -c < "$MAPS_FILE") bytes). Add one stock map per line, e.g. cp_badlands. Refusing to run."
-    log "Map whitelist: $count map(s) from $(basename "$MAPS_FILE")"
+    if [ "$count" -eq 0 ]; then
+        log "Map whitelist: $(basename "$MAPS_FILE") lists no maps, so no stock maps will be downloaded (custom maps are unaffected)"
+    else
+        log "Map whitelist: $count map(s) from $(basename "$MAPS_FILE")"
+    fi
 }
 
 # Every stock .bsp name in the current build (nothing is downloaded).
@@ -127,7 +130,7 @@ do_update() {
 do_prune() {
     local keep stock name f n=0 freed=0 size
     keep="$(read_whitelist | tr '[:upper:]' '[:lower:]')" || exit 1
-    [ -n "$keep" ] || die "whitelist is empty; refusing to prune every map"
+    [ -n "$keep" ] || log "Whitelist is empty: pruning ALL stock maps (custom maps are kept)"
     stock="$(list_stock_maps)" || exit 1
     [ -n "$stock" ] || die "could not read the stock map list; refusing to prune"
     while IFS= read -r name; do
