@@ -60,21 +60,25 @@ RUN         dpkg --add-architecture i386 \
                 libssl-dev:i386 \
                 libtinfo6:i386
 
-# Install 32-bit libtinfo5/libncurses5 for SteamCMD readline support
-# (removed from Ubuntu 24.04, so we grab them from Jammy 22.04).
+# Install libtinfo5/libncurses5 (removed from Ubuntu 24.04, so we grab them from Jammy 22.04):
+#   i386  - SteamCMD and the 32-bit srcds_linux (readline)
+#   amd64 - the 64-bit server: bin/linux64/dedicated_srv.so dlopen()s libtinfo.so.5 /
+#           libncurses.so.5 for console readline. Its warning says "32-bit", but a 64-bit
+#           process can only load the amd64 build (the i386 one fails with ELFCLASS32).
 # apt picks the newest patched version, so Ubuntu replacing an old .deb can't break the build.
-# The Jammy repo is i386-only and removed again afterwards.
+# The Jammy repo is only used for these downloads and removed again afterwards.
 RUN         printf '%s\n' \
-                "deb [arch=i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu jammy main universe" \
-                "deb [arch=i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu jammy-updates main universe" \
-                "deb [arch=i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://security.ubuntu.com/ubuntu jammy-security main universe" \
-                > /etc/apt/sources.list.d/jammy-i386.list \
+                "deb [arch=amd64,i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu jammy main universe" \
+                "deb [arch=amd64,i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu jammy-updates main universe" \
+                "deb [arch=amd64,i386 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://security.ubuntu.com/ubuntu jammy-security main universe" \
+                > /etc/apt/sources.list.d/jammy-ncurses5.list \
             && apt-get update \
-            && cd /tmp \
-            && apt-get download libtinfo5:i386 libncurses5:i386 \
-            && dpkg -i /tmp/libtinfo5_*_i386.deb /tmp/libncurses5_*_i386.deb \
-            && rm -f /tmp/libtinfo5_*_i386.deb /tmp/libncurses5_*_i386.deb /etc/apt/sources.list.d/jammy-i386.list \
-            && apt-get update
+            && mkdir -p /tmp/ncurses5 && cd /tmp/ncurses5 \
+            && apt-get download libtinfo5:i386 libncurses5:i386 libtinfo5:amd64 libncurses5:amd64 \
+            && dpkg -i /tmp/ncurses5/*.deb \
+            && cd / && rm -rf /tmp/ncurses5 /etc/apt/sources.list.d/jammy-ncurses5.list \
+            && apt-get update \
+            && ldconfig -p | grep -E 'lib(tinfo|ncurses)\.so\.5 '
 
 # Install rcon
 RUN         cd /tmp/ \
