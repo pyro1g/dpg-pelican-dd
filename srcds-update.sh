@@ -68,12 +68,18 @@ run_dd() {
     (cd "$STATE_DIR" && "$DD_BIN" "${args[@]}" "$@" $DD_EXTRA_ARGS)
 }
 
-# Cleaned map names from maps.txt: no comments, no CR, no path, no .bsp.
+# Cleaned map names from maps.txt: no comments, no path, no .bsp.
+# Accepts one map per line or several separated by spaces/commas/semicolons, and
+# files saved on Windows (CRLF, UTF-8 BOM, or UTF-16 "Unicode" from Notepad).
+# Prints nothing (but never fails) if there are no names; callers report that.
 read_whitelist() {
     [ -f "$MAPS_FILE" ] || die "whitelist not found: $MAPS_FILE"
-    sed -e 's/\r$//' -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$MAPS_FILE" \
+    [ -r "$MAPS_FILE" ] || die "whitelist is not readable: $MAPS_FILE"
+    LC_ALL=C tr -d '\000\376\377\r' < "$MAPS_FILE" \
+        | LC_ALL=C sed -e '1s/^\xEF\xBB\xBF//' -e 's/#.*//' \
+        | tr -s ' \t,;' '\n' \
         | sed -e 's/\.bsp$//I' -e 's#^.*/##' \
-        | grep -v '^$' | sort -fu
+        | { grep -v '^$' || true; } | sort -fu
 }
 
 build_filelist() {
@@ -94,7 +100,7 @@ build_filelist() {
             count=$((count + 1))
         done <<< "$maps"
     } > "$FILELIST"
-    [ "$count" -gt 0 ] || die "$(basename "$MAPS_FILE") has no valid map names; refusing to run"
+    [ "$count" -gt 0 ] || die "$(basename "$MAPS_FILE") has no valid map names ($(wc -c < "$MAPS_FILE") bytes). Add one stock map per line, e.g. cp_badlands. Refusing to run."
     log "Map whitelist: $count map(s) from $(basename "$MAPS_FILE")"
 }
 
