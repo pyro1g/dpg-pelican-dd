@@ -1,9 +1,9 @@
-# dpg-pelican-source
+# dpg-pelican-dd
 
 Pelican/Pterodactyl yolk for Source dedicated servers (TF2 etc.), based on Ubuntu 24.04.
 
 ```
-ghcr.io/pyro1g/dpg-pelican-source:latest
+ghcr.io/pyro1g/dpg-pelican-dd:latest
 ```
 
 GitHub Actions builds and publishes the image on every push to `main`, on a weekly rebuild (Mondays) and on a manual run (Actions → Build and publish image → Run workflow).
