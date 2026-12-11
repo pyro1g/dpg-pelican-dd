@@ -28,6 +28,8 @@
 # Logs in anonymously (fine for dedicated servers such as TF2, app 232250).
 # =============================================================================
 set -uo pipefail
+# Send errors (ours and DepotDownloader's) to stdout so they show up in the Pelican console.
+exec 2>&1
 
 SERVER_DIR="${SERVER_DIR:-/home/container}"
 MAPS_FILE="${MAPS_FILE:-$SERVER_DIR/maps.txt}"
@@ -37,13 +39,14 @@ STATE_DIR="$SERVER_DIR/.depotdownloader"
 FILELIST="$STATE_DIR/filelist.txt"
 
 log()  { echo -e "\033[1;36m[srcds-update]\033[0m $*"; }
-warn() { echo -e "\033[1;33m[srcds-update] WARNING:\033[0m $*" >&2; }
-die()  { echo -e "\033[1;31m[srcds-update] ERROR:\033[0m $*" >&2; exit 1; }
+warn() { echo -e "\033[1;33m[srcds-update] WARNING:\033[0m $*"; }
+die()  { echo -e "\033[1;31m[srcds-update] ERROR:\033[0m $*"; exit 1; }
 
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 export DOTNET_CLI_HOME="$STATE_DIR"
 export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$STATE_DIR/.bundle"
 
+log "srcds-update starting (app ${SRCDS_APPID:-unset}, whitelist $MAPS_FILE)"
 [ -n "${SRCDS_APPID:-}" ] || die "SRCDS_APPID is not set"
 [ -x "$DD_BIN" ] || die "DepotDownloader not found at $DD_BIN"
 mkdir -p "$STATE_DIR" || die "cannot create $STATE_DIR"

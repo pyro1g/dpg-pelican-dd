@@ -84,8 +84,10 @@ if [ -z ${AUTO_UPDATE} ] || [ "${AUTO_UPDATE}" == "1" ]; then
         echo -e "Found $(basename "${MAPS_FILE}"): updating with DepotDownloader; stock maps not listed in it are skipped."
         update_steamworks
         # Never fall back to SteamCMD for the game itself: that would bring every map back.
-        if ! srcds-update; then
-            echo -e "WARNING: DepotDownloader update failed; starting the server on the current files."
+        srcds-update 2>&1
+        SRCDS_UPDATE_RC=$?
+        if [ "${SRCDS_UPDATE_RC}" != "0" ]; then
+            echo -e "WARNING: DepotDownloader update failed (exit code ${SRCDS_UPDATE_RC}); starting the server on the current files."
         elif [ "${MAPS_PRUNE}" == "1" ]; then
             srcds-update --prune
         fi
