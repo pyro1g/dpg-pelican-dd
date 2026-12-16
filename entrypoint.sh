@@ -71,6 +71,43 @@ update_steamworks() {
     fi
 }
 
+## Permission repair, run on every boot after updating (FIX_PERMISSIONS=0 to skip).
+## DepotDownloader rewrites a changed file as a new file with default permissions and only
+## restores the execute bit if the file wasn't executable before, so an update to
+## srcds_linux64/srcds_run_64 etc. leaves them non-executable and the server can't start.
+## Sets every file and directory owned by the server user to FIX_PERMISSIONS_MODE (default 0775).
+## The container already runs as the panel's user (Wings starts it as its pelican/pterodactyl
+## system user), so that user owns everything it wrote. Files owned by anyone else (e.g. root,
+## after a manual fix over SSH) can only be chowned from the host; those are reported instead.
+FIX_PERMISSIONS=${FIX_PERMISSIONS:-1}
+FIX_PERMISSIONS_MODE=${FIX_PERMISSIONS_MODE:-0775}
+fix_permissions() {
+    if [ "${FIX_PERMISSIONS}" != "1" ]; then
+        echo -e "Skipping permission repair (FIX_PERMISSIONS=${FIX_PERMISSIONS})."
+        return 0
+    fi
+    if ! [[ "${FIX_PERMISSIONS_MODE}" =~ ^0?[0-7]{3}$ ]]; then
+        echo -e "WARNING: FIX_PERMISSIONS_MODE='${FIX_PERMISSIONS_MODE}' is not a mode like 0775; skipping permission repair."
+        return 1
+    fi
+    local mode="${FIX_PERMISSIONS_MODE}" uid gid dirs files foreign
+    uid=$(id -u); gid=$(id -g)
+    echo -e "Repairing permissions in /home/container: mode ${mode}, owner $(id -un 2>/dev/null || echo "${uid}") (${uid}:${gid})..."
+    # -xdev: stay off panel "mounts" (other filesystems). Symlinks are never touched (chmod would follow them).
+    # Directories first, one at a time, so find can enter a directory whose own mode was broken.
+    dirs=$(find /home/container -xdev -type d -user "${uid}" ! -perm "${mode}" -print -exec chmod "${mode}" {} \; 2>/dev/null | wc -l)
+    files=$(find /home/container -xdev -type f -user "${uid}" ! -perm "${mode}" -print -exec chmod "${mode}" {} + 2>/dev/null | wc -l)
+    echo -e "Permissions repaired: ${dirs} director(y/ies) and ${files} file(s) set to ${mode}."
+    foreign=$(find /home/container -xdev ! -type l ! -user "${uid}" 2>/dev/null | wc -l)
+    if [ "${foreign}" != "0" ]; then
+        echo -e "WARNING: ${foreign} file(s) in /home/container are not owned by the server user (${uid}:${gid}), so they can't be fixed from inside the container. For example:"
+        find /home/container -xdev ! -type l ! -user "${uid}" -printf '  %u:%g %m %P\n' 2>/dev/null | head -5
+        echo -e "WARNING: Fix them on the node as root, then restart:"
+        echo -e "  Pelican:     chown -R pelican:pelican /var/lib/pelican/volumes/${P_SERVER_UUID:-<server-uuid>}"
+        echo -e "  Pterodactyl: chown -R pterodactyl:pterodactyl /var/lib/pterodactyl/volumes/${P_SERVER_UUID:-<server-uuid>}"
+    fi
+}
+
 ## if auto_update is not set or to 1 update
 if [ -z ${AUTO_UPDATE} ] || [ "${AUTO_UPDATE}" == "1" ]; then
     FREE_MB=$(df -Pm /home/container 2>/dev/null | awk 'NR==2 {print $4}')
@@ -98,6 +135,8 @@ if [ -z ${AUTO_UPDATE} ] || [ "${AUTO_UPDATE}" == "1" ]; then
 else
     echo -e "Not updating game server as auto update was set to 0. Starting Server"
 fi
+
+fix_permissions
 
 # Replace Startup Variables
 MODIFIED_STARTUP=$(echo ${STARTUP} | sed -e 's/{{/${/g' -e 's/}}/}/g')
